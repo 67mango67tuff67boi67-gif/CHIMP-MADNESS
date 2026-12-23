@@ -193,6 +193,12 @@ const ray=new THREE.Ray(),tmp=new THREE.Box3(),hit=V();
 function sees(a,b){const d=b.clone().sub(a),len=d.length();ray.set(a,d.normalize());
  return!boxes.some(o=>{tmp.set(o.min,o.max);return ray.intersectBox(tmp,hit)&&hit.distanceTo(a)<len})}
 function randomSpot(){let k;do k=Math.random()*N*N|0;while(!free[k]);return V(k%N-23.5,0,(k/N|0)-23.5)}
+// spawn on the closest roomy cell to (x,z) that connects to the middle of the map
+function openSpot(x,z){const d=flow(V(0,0,9));let best=null,bd=1e9;
+ for(let j=1;j<N-1;j++)for(let i=1;i<N-1;i++){let ok=true;for(let a=-1;a<2;a++)for(let b=-1;b<2;b++)if(d[(j+a)*N+i+b]==9999)ok=false;
+  const q=Math.hypot(i-23.5-x,j-23.5-z);if(ok&&q<bd){bd=q;best=V(i-23.5,0,j-23.5)}}
+ return best||randomSpot()}
+monsters[0].home=openSpot(-9,-19);monsters[1].home=openSpot(18.5,18.5);
 function resetMonsters(){for(const m of monsters){m.g.position.copy(m.home);m.chase=false;m.goal=null}}
 
 // collision
@@ -287,7 +293,8 @@ renderer.setAnimationLoop(t=>{const dt=Math.min(.033,(t-last)/1000||.016);last=t
  torso.visible=true;
  renderer.xr.isPresenting?vrMove(dt):freecam?flyMove(dt):deskMove(dt);
  head.copy(headLocal()).add(rig.position);
- for(const d of doors){d.t=Math.max(0,Math.min(1,d.t+(d.open?dt:-dt)*1.5));const b=d.mesh.userData.b,y=d.t*2.9;d.mesh.position.y=1.5+y;b.min.y=y;b.max.y=3+y}
+ for(const d of doors){d.t=Math.max(0,Math.min(1,d.t+(d.open?dt:-dt)*.35));const b=d.mesh.userData.b,y=d.t*2.9;d.mesh.position.y=1.5+y;b.min.y=y;b.max.y=3+y;
+  if(!d.open&&d.t>0&&!freecam&&Math.abs(head.x-d.mesh.position.x)<.4&&Math.abs(head.z)<1.5&&y<=head.y+.2){flash=1;respawn();resetMonsters();head.copy(headLocal()).add(rig.position)}}
  for(const b of buttons){b.wait-=dt;if(renderer.xr.isPresenting&&hands.some(h=>h.pad&&h.pos.distanceTo(b.pos)<.28))press(b)}
  think(dt,t);lamps[2].intensity=Math.sin(t*.013)+Math.sin(t*.031)>1.2?.1:.55;
  flash=Math.max(0,flash-dt);veil.material.opacity=flash*.8;veil.visible=flash>0;
